@@ -1,15 +1,12 @@
 import type { ReactNode } from 'react';
-import { PROGRAM_LEVELS, formatHours, scheduleSummary, selectedHours } from '@shared/domain.js';
+import { PROGRAM_LEVELS, affiliationLabel, formatHours, scheduleSummary, selectedHours } from '@shared/domain.js';
 import type { FormState } from '../../types';
 import { HoursCompare } from '../HoursCompare';
 import { Timetable } from '../Timetable';
 
 export function StepReview({ form, onEdit }: { form: FormState; onEdit: (step: number) => void }) {
   const program = PROGRAM_LEVELS.find((level) => level.value === form.programInterest);
-  const who =
-    form.grade === '27 신입생'
-      ? `${form.grade} · ${form.department}`
-      : `${form.grade} ${form.classNumber}반 · ${form.department}`;
+  const who = affiliationLabel(form);
   const ranges = scheduleSummary(form.slots);
   return (
     <div className="step" data-testid="step-review">

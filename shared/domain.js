@@ -9,8 +9,20 @@ export const SCHOOL = {
 export const BLOCK_MINUTES = 30;
 export const DAY_END = '20:50';
 
+/** @type {readonly ['재학생', '입학예정자', '교외학생']} */
+export const APPLICANT_TYPES = ['재학생', '입학예정자', '교외학생'];
+
 /** @type {readonly ['27 신입생', '고1', '고2']} */
 export const GRADES = ['27 신입생', '고1', '고2'];
+
+/** @type {readonly ['고1', '고2']} */
+export const ENROLLED_GRADES = ['고1', '고2'];
+
+/** @type {readonly ['중3', '고1', '고2', '고3', '기타']} */
+export const EXTERNAL_GRADES = ['중3', '고1', '고2', '고3', '기타'];
+
+/** Grades that can appear on stored applications, including older campus-only records. */
+export const FILTER_GRADES = ['27 신입생', '중3', '고1', '고2', '고3', '기타'];
 
 /** @type {readonly ['기계과', '전기과', '화공과', '전자과']} */
 export const DEPARTMENTS = ['기계과', '전기과', '화공과', '전자과'];
@@ -306,6 +318,49 @@ export function pruneSlots(slots, limits) {
  */
 export function allowedCerts(department) {
   return [...(DEPT_CERTS[department] || []), ...COMMON_CERTS];
+}
+
+/**
+ * Older records have no applicantType. Infer it from the stored grade.
+ * @param {{ applicantType?: unknown, grade?: unknown } | null | undefined} record
+ * @returns {string}
+ */
+export function inferApplicantType(record) {
+  const raw = typeof record?.applicantType === 'string' ? record.applicantType : '';
+  if (APPLICANT_TYPES.includes(raw)) return raw;
+  const grade = typeof record?.grade === 'string' ? record.grade : '';
+  if (grade === '27 신입생') return '입학예정자';
+  if (ENROLLED_GRADES.includes(grade)) return '재학생';
+  return '';
+}
+
+/**
+ * @param {Record<string, any> | null | undefined} record
+ * @returns {string}
+ */
+export function affiliationLabel(record) {
+  const type = inferApplicantType(record);
+  if (type === '교외학생') {
+    return ['교외학생', record?.schoolName, record?.grade].filter(Boolean).join(' · ');
+  }
+  if (type === '입학예정자' || record?.grade === '27 신입생') {
+    return [record?.grade || '27 신입생', record?.department].filter(Boolean).join(' · ');
+  }
+  const klass = record?.classNumber ? `${record.classNumber}반` : '';
+  return [record?.grade, klass, record?.department].filter(Boolean).join(' · ');
+}
+
+/**
+ * Fill fields that older payloads never stored so admin, CSV, and stats stay consistent.
+ * @param {Record<string, any>} record
+ */
+export function hydrateApplication(record) {
+  const applicantType = inferApplicantType(record);
+  return {
+    ...record,
+    applicantType,
+    schoolName: typeof record.schoolName === 'string' ? record.schoolName : '',
+  };
 }
 
 /**

@@ -12,6 +12,10 @@ export function Charts({ stats }: { stats: Stats }) {
   return (
     <div className="chart-grid">
       <article className="card">
+        <h3>구분</h3>
+        <Bars items={stats.byApplicantType || []} colorFor={() => GOLD} />
+      </article>
+      <article className="card">
         <h3>학년</h3>
         <Bars items={stats.byGrade} colorFor={() => GOLD} />
       </article>

@@ -19,6 +19,7 @@ export function RecruitmentNotice() {
           <span className="recruit-badge">권장</span>
           겨울방학까지 이어서 학습하기를 원하는 학생일수록 환영합니다.
         </p>
+        <p className="recruit-follow">본교 재학생, 입학예정자, 교외 학생 모두 신청할 수 있습니다.</p>
       </article>
 
       <article className="recruit-card plan">

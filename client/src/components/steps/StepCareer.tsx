@@ -52,7 +52,7 @@ export function StepCareer({
       </section>
       {form.careerPath === '취업' && (
         <section className="card">
-          <h3 className="card-title">{department || '학과'} 자격증</h3>
+          <h3 className="card-title">{department ? `${department} 자격증` : '자격증'}</h3>
           <p className="field-hint">없으면 비워 두어도 됩니다. 취득한 자격과 준비 중인 자격을 구분해 주세요.</p>
           <ChipRow
             label="취득한 자격증"

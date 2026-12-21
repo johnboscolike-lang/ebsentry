@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { hydrateApplication } from '../../shared/domain.js';
 
 /**
  * @param {string} file
@@ -65,11 +66,13 @@ export function listApplications(db) {
   const applications = [];
   for (const row of rows) {
     try {
-      applications.push({
-        ...JSON.parse(String(row.payload)),
-        id: row.id,
-        createdAt: row.created_at,
-      });
+      applications.push(
+        hydrateApplication({
+          ...JSON.parse(String(row.payload)),
+          id: row.id,
+          createdAt: row.created_at,
+        }),
+      );
     } catch (error) {
       console.error(`Skipping unreadable application ${row.id}`, error);
     }
