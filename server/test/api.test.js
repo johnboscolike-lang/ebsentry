@@ -157,7 +157,7 @@ test('stores an external student without a campus class or department', async ()
 
   const stats = await api('/api/admin/stats', { headers: { cookie } });
   assert.equal(stats.json.byApplicantType.some((item) => item.label === '교외학생' && item.count >= 1), true);
-  assert.equal(stats.json.byGrade.some((item) => item.label === '고3'), false);
+  assert.equal(stats.json.byGrade.some((item) => item.label === '고3' && item.count >= 1), true);
 
   const csv = await api('/api/admin/export.csv', { headers: { cookie } });
   assert.match(csv.text, /구분/);

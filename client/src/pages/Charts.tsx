@@ -17,6 +17,7 @@ export function Charts({ stats }: { stats: Stats }) {
       </article>
       <article className="card">
         <h3>학년</h3>
+        <p className="field-hint">본교와 교외학생 학년을 함께 셉니다.</p>
         <Bars items={stats.byGrade} colorFor={() => GOLD} />
       </article>
       <article className="card">

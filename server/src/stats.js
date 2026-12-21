@@ -2,7 +2,7 @@ import {
   APPLICANT_TYPES,
   DAYS,
   DEPARTMENTS,
-  GRADES,
+  FILTER_GRADES,
   allRowStarts,
   inferApplicantType,
   isKnownSlot,
@@ -70,9 +70,9 @@ export function summarize(applications) {
       label,
       count: applications.filter((item) => inferApplicantType(item) === label).length,
     })),
-    byGrade: GRADES.map((label) => ({
+    byGrade: FILTER_GRADES.map((label) => ({
       label,
-      count: applications.filter((item) => inferApplicantType(item) !== '교외학생' && item.grade === label).length,
+      count: applications.filter((item) => item.grade === label).length,
     })),
     byDepartment: countBy('department', DEPARTMENTS),
     weeklyHours: HOUR_BUCKETS.map((bucket) => ({ label: bucket.label, count: bucketCount(selected, bucket.test) })),
