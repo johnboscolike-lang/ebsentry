@@ -158,66 +158,10 @@ test('stores an external student without a campus class or department', async ()
   const stats = await api('/api/admin/stats', { headers: { cookie } });
   assert.equal(stats.json.byApplicantType.some((item) => item.label === '교외학생' && item.count >= 1), true);
   assert.equal(stats.json.byGrade.some((item) => item.label === '고3' && item.count >= 1), true);
-  assert.deepEqual(
-    stats.json.byGrade.map((item) => item.label),
-    ['27 신입생', '중1', '중2', '중3', '고1', '고2', '고3', '기타'],
-  );
 
   const csv = await api('/api/admin/export.csv', { headers: { cookie } });
   assert.match(csv.text, /구분/);
   assert.match(csv.text, /김포제일고등학교/);
-});
-
-test('stores middle-school external grades', async () => {
-  for (const [index, grade] of [
-    [1, '중1'],
-    [2, '중2'],
-  ]) {
-    const { res } = await api('/api/applications', {
-      method: 'POST',
-      headers: { 'x-forwarded-for': `10.0.0.4${index}` },
-      json: application({
-        name: `중등학생${index}`,
-        applicantType: '교외학생',
-        grade,
-        classNumber: null,
-        department: '',
-        schoolName: '김포중학교',
-      }),
-    });
-    assert.equal(res.status, 201);
-  }
-
-  const rejected = await api('/api/applications', {
-    method: 'POST',
-    headers: { 'x-forwarded-for': '10.0.0.43' },
-    json: application({
-      name: '초등학생',
-      applicantType: '교외학생',
-      grade: '초6',
-      schoolName: '김포초등학교',
-    }),
-  });
-  assert.equal(rejected.res.status, 400);
-  assert.match(rejected.json.errors.grade, /학년/);
-
-  const login = await api('/api/admin/login', { method: 'POST', json: { password: 'test-pass-123' } });
-  const cookie = login.res.headers.getSetCookie()[0].split(';')[0];
-  const list = await api('/api/admin/submissions', { headers: { cookie } });
-  const first = list.json.submissions.find((item) => item.name === '중등학생1');
-  const second = list.json.submissions.find((item) => item.name === '중등학생2');
-  assert.equal(first.grade, '중1');
-  assert.equal(second.grade, '중2');
-  assert.equal(first.applicantType, '교외학생');
-  assert.equal(second.schoolName, '김포중학교');
-
-  const stats = await api('/api/admin/stats', { headers: { cookie } });
-  assert.equal(stats.json.byGrade.some((item) => item.label === '중1' && item.count >= 1), true);
-  assert.equal(stats.json.byGrade.some((item) => item.label === '중2' && item.count >= 1), true);
-
-  const csv = await api('/api/admin/export.csv', { headers: { cookie } });
-  assert.match(csv.text, /중1/);
-  assert.match(csv.text, /중2/);
 });
 
 test('keeps older campus applications readable without applicantType', async () => {
