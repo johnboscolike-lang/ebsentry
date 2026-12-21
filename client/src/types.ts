@@ -1,6 +1,6 @@
 export type ApplicantType = '재학생' | '입학예정자' | '교외학생';
 export type Grade = '27 신입생' | '고1' | '고2';
-export type ExternalGrade = '중1' | '중2' | '중3' | '고1' | '고2' | '고3' | '기타';
+export type ExternalGrade = '중3' | '고1' | '고2' | '고3' | '기타';
 export type Department = '기계과' | '전기과' | '화공과' | '전자과';
 export type CareerPath = '진학' | '취업';
 
