@@ -1,4 +1,6 @@
+export type ApplicantType = '재학생' | '입학예정자' | '교외학생';
 export type Grade = '27 신입생' | '고1' | '고2';
+export type ExternalGrade = '중3' | '고1' | '고2' | '고3' | '기타';
 export type Department = '기계과' | '전기과' | '화공과' | '전자과';
 export type CareerPath = '진학' | '취업';
 
@@ -10,9 +12,11 @@ export interface AcademyEntry {
 
 export interface FormState {
   name: string;
-  grade: Grade | '';
+  applicantType: ApplicantType | '';
+  grade: Grade | ExternalGrade | '';
   classNumber: number | null;
   department: Department | '';
+  schoolName: string;
   availableDays: string[];
   leaveTime: string;
   dailyHours: number | null;
@@ -44,9 +48,11 @@ export interface Submission {
   id: string;
   createdAt: string;
   name: string;
+  applicantType: string;
   grade: string;
   classNumber: number | null;
   department: string;
+  schoolName: string;
   availableDays: string[];
   leaveTime: string;
   dailyHours: number;
@@ -84,6 +90,7 @@ export interface Stats {
   total: number;
   avgSelectedHours: number;
   avgIntentHours: number;
+  byApplicantType: CountItem[];
   byGrade: CountItem[];
   byDepartment: CountItem[];
   weeklyHours: CountItem[];
@@ -99,9 +106,11 @@ export interface Stats {
 
 export const initialForm: FormState = {
   name: '',
+  applicantType: '',
   grade: '',
   classNumber: null,
   department: '',
+  schoolName: '',
   availableDays: [],
   leaveTime: '',
   dailyHours: null,

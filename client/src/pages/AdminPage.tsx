@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { DEPARTMENTS, GRADES, formatHours, scheduleSummary } from '@shared/domain.js';
+import {
+  APPLICANT_TYPES,
+  DEPARTMENTS,
+  FILTER_GRADES,
+  affiliationLabel,
+  formatHours,
+  inferApplicantType,
+  scheduleSummary,
+} from '@shared/domain.js';
 import { adminLogin, adminLogout, adminMe, downloadCsv, fetchAdminData } from '../api';
 import { Backdrop, Footer, Header } from '../components/Chrome';
 import type { Stats, Submission } from '../types';
@@ -14,6 +22,7 @@ export function AdminPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
+  const [applicantType, setApplicantType] = useState('전체');
   const [grade, setGrade] = useState('전체');
   const [department, setDepartment] = useState('전체');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -60,12 +69,17 @@ export function AdminPage() {
   const shown = useMemo(
     () =>
       submissions.filter((item) => {
-        const matchesQuery = item.name.includes(query.trim());
+        const needle = query.trim();
+        const matchesQuery =
+          !needle || item.name.includes(needle) || (item.schoolName || '').includes(needle);
+        const matchesType = applicantType === '전체' || inferApplicantType(item) === applicantType;
         const matchesGrade = grade === '전체' || item.grade === grade;
-        const matchesDept = department === '전체' || item.department === department;
-        return matchesQuery && matchesGrade && matchesDept;
+        const matchesDept =
+          department === '전체' ||
+          (department === '해당 없음' ? !item.department : item.department === department);
+        return matchesQuery && matchesType && matchesGrade && matchesDept;
       }),
-    [submissions, query, grade, department],
+    [submissions, query, applicantType, grade, department],
   );
 
   async function onLogin(event: FormEvent) {
@@ -179,14 +193,25 @@ export function AdminPage() {
                 <h3>신청 명단</h3>
                 <input
                   className="text-input"
-                  placeholder="이름 검색"
+                  placeholder="이름 또는 학교 검색"
                   value={query}
                   data-testid="admin-search"
                   onChange={(event) => setQuery(event.target.value)}
                 />
+                <select
+                  className="text-input"
+                  value={applicantType}
+                  data-testid="admin-type-filter"
+                  onChange={(event) => setApplicantType(event.target.value)}
+                >
+                  <option>전체</option>
+                  {APPLICANT_TYPES.map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
+                </select>
                 <select className="text-input" value={grade} onChange={(event) => setGrade(event.target.value)}>
                   <option>전체</option>
-                  {GRADES.map((item) => (
+                  {FILTER_GRADES.map((item) => (
                     <option key={item}>{item}</option>
                   ))}
                 </select>
@@ -195,6 +220,7 @@ export function AdminPage() {
                   {DEPARTMENTS.map((item) => (
                     <option key={item}>{item}</option>
                   ))}
+                  <option>해당 없음</option>
                 </select>
               </div>
               {shown.length === 0 ? (
@@ -211,10 +237,7 @@ export function AdminPage() {
                         <button type="button" className="sub-summary" onClick={() => setOpenId(open ? null : item.id)}>
                           <span className="receipt-pill">{item.id}</span>
                           <strong>{item.name}</strong>
-                          <span>
-                            {item.grade}
-                            {item.classNumber ? ` ${item.classNumber}반` : ''} · {item.department}
-                          </span>
+                          <span>{affiliationLabel(item)}</span>
                           <span>{formatHours(item.selectedHours)}</span>
                           <span>{when}</span>
                         </button>
@@ -242,6 +265,7 @@ function SubmissionDetail({ item }: { item: Submission }) {
   const ranges = scheduleSummary(item.slots || []);
   return (
     <div className="sub-detail">
+      <p>{affiliationLabel(item)}</p>
       <p>
         귀가 {item.leaveTime} · 하루 {item.dailyHours}시간 · 희망 {item.weeklyHoursIntent}시간 · 참여{' '}
         {(item.availableDays || []).join(' ')}

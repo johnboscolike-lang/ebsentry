@@ -1,9 +1,14 @@
-import { DEPARTMENTS, departmentForClass } from '@shared/domain.js';
-import type { Department, FormState, Grade } from '../../types';
+import { DEPARTMENTS, EXTERNAL_GRADES, departmentForClass } from '@shared/domain.js';
+import type { ApplicantType, Department, ExternalGrade, FormState, Grade } from '../../types';
 import { ChoiceGrid, FieldError, TextField, cx } from '../ui';
 
-const GRADE_OPTIONS: { value: Grade; label: string; hint: string }[] = [
-  { value: '27 신입생', label: '27 신입생', hint: '학과 선택' },
+const TYPE_OPTIONS: { value: ApplicantType; label: string; hint: string }[] = [
+  { value: '재학생', label: '본교 재학생', hint: '고1 · 고2' },
+  { value: '입학예정자', label: '입학예정자', hint: '27 신입생' },
+  { value: '교외학생', label: '교외학생', hint: '다른 학교 학생' },
+];
+
+const ENROLLED_GRADE_OPTIONS: { value: Grade; label: string; hint: string }[] = [
   { value: '고1', label: '고1', hint: '1–8반' },
   { value: '고2', label: '고2', hint: '1–8반' },
 ];
@@ -17,7 +22,9 @@ export function StepBasic({
   errors: Record<string, string>;
   patch: (partial: Partial<FormState>) => void;
 }) {
-  const upper = form.grade === '고1' || form.grade === '고2';
+  const enrolled = form.applicantType === '재학생';
+  const incoming = form.applicantType === '입학예정자';
+  const external = form.applicantType === '교외학생';
   return (
     <div className="step" data-testid="step-basic">
       <section className="card">
@@ -34,19 +41,33 @@ export function StepBasic({
       </section>
       <section className="card">
         <ChoiceGrid
-          label="학년"
-          hint="신입생은 학과를, 재학생은 반을 선택합니다."
-          options={GRADE_OPTIONS}
-          value={form.grade}
+          label="구분"
+          hint="본교 재학생, 입학예정자, 다른 학교 학생 모두 신청할 수 있습니다."
+          options={TYPE_OPTIONS}
+          value={form.applicantType}
           columns={1}
-          error={errors.grade}
-          onChange={(grade) => patch({ grade: grade as Grade })}
+          error={errors.applicantType}
+          onChange={(applicantType) => patch({ applicantType: applicantType as ApplicantType })}
         />
       </section>
-      {form.grade === '27 신입생' && (
+      {enrolled && (
+        <section className="card">
+          <ChoiceGrid
+            label="학년"
+            hint="재학생은 학년을 고른 뒤 반을 선택합니다."
+            options={ENROLLED_GRADE_OPTIONS}
+            value={form.grade}
+            columns={2}
+            error={errors.grade}
+            onChange={(grade) => patch({ grade: grade as Grade })}
+          />
+        </section>
+      )}
+      {incoming && (
         <section className="card">
           <ChoiceGrid
             label="희망 학과"
+            hint="입학예정자는 희망 학과만 선택합니다."
             options={DEPARTMENTS.map((department) => ({
               value: department,
               label: department,
@@ -58,7 +79,38 @@ export function StepBasic({
           />
         </section>
       )}
-      {upper && (
+      {external && (
+        <>
+          <section className="card">
+            <TextField
+              label="소속 학교"
+              hint="현재 다니고 있는 학교 이름을 적어 주세요."
+              value={form.schoolName}
+              onChange={(schoolName) => patch({ schoolName })}
+              placeholder="예: 김포제일고등학교"
+              maxLength={40}
+              autoComplete="organization"
+              testId="school-name"
+              error={errors.schoolName}
+            />
+          </section>
+          <section className="card">
+            <ChoiceGrid
+              label="학년"
+              hint="본교 반이나 학과는 선택하지 않아도 됩니다."
+              options={EXTERNAL_GRADES.map((grade) => ({
+                value: grade,
+                label: grade,
+              }))}
+              value={form.grade}
+              columns={3}
+              error={errors.grade}
+              onChange={(grade) => patch({ grade: grade as ExternalGrade })}
+            />
+          </section>
+        </>
+      )}
+      {enrolled && (form.grade === '고1' || form.grade === '고2') && (
         <section className="card">
           <fieldset className="field">
             <legend>

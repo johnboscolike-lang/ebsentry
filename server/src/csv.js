@@ -1,9 +1,11 @@
-import { scheduleSummary } from '../../shared/domain.js';
+import { hydrateApplication, inferApplicantType, scheduleSummary } from '../../shared/domain.js';
 
 const HEADERS = [
   '접수번호',
   '접수시각(KST)',
   '이름',
+  '구분',
+  '학교',
   '학년',
   '반',
   '학과',
@@ -86,12 +88,15 @@ function academyText(application) {
  */
 export function applicationsToCsv(applications) {
   const lines = [HEADERS.map(cell).join(',')];
-  for (const application of applications) {
+  for (const raw of applications) {
+    const application = hydrateApplication(raw);
     lines.push(
       [
         application.id,
         toKst(application.createdAt),
         application.name,
+        inferApplicantType(application),
+        application.schoolName,
         application.grade,
         application.classNumber ?? '',
         application.department,

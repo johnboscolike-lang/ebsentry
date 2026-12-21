@@ -589,7 +589,7 @@ select.text-input { appearance: none; }
 .stat strong { display: block; margin-top: 8px; font-weight: 700; font-size: 28px; letter-spacing: -0.04em; }
 .chart-grid { display: grid; gap: 14px; }
 .bar-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
-.bar-row { display: grid; grid-template-columns: 78px 1fr 28px; gap: 10px; align-items: center; font-size: 13px; font-weight: 600; }
+.bar-row { display: grid; grid-template-columns: 92px 1fr 28px; gap: 10px; align-items: center; font-size: 13px; font-weight: 600; }
 .bar-track, .vbar-track { border: 0; background: rgba(244, 240, 230, 0.08); overflow: hidden; }
 .bar-track { height: 4px; border-radius: 0; }
 .bar-track div { height: 100%; min-width: 0; }

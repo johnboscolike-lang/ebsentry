@@ -107,7 +107,77 @@ test('rejects an incomplete application', async () => {
   });
   assert.equal(res.status, 400);
   assert.match(json.errors.name, /이름/);
-  assert.equal(json.errors.grade != null, true);
+  assert.equal(json.errors.applicantType != null, true);
+});
+
+test('stores an external student without a campus class or department', async () => {
+  const missingSchool = await api('/api/applications', {
+    method: 'POST',
+    headers: { 'x-forwarded-for': '10.0.0.31' },
+    json: application({
+      name: '한교외',
+      applicantType: '교외학생',
+      grade: '고2',
+      classNumber: 3,
+      department: '전기과',
+      schoolName: '',
+    }),
+  });
+  assert.equal(missingSchool.res.status, 400);
+  assert.match(missingSchool.json.errors.schoolName, /학교/);
+
+  const { res, json } = await api('/api/applications', {
+    method: 'POST',
+    headers: { 'x-forwarded-for': '10.0.0.32' },
+    json: application({
+      name: '한교외',
+      applicantType: '교외학생',
+      grade: '고3',
+      classNumber: 3,
+      department: '전기과',
+      schoolName: '김포제일고등학교',
+      careerPath: '취업',
+      certsHeld: ['컴퓨터활용능력 2급'],
+      certsPlanned: [],
+    }),
+  });
+  assert.equal(res.status, 201);
+  assert.match(json.id, /^EBS-\d{4}$/);
+
+  const login = await api('/api/admin/login', { method: 'POST', json: { password: 'test-pass-123' } });
+  const cookie = login.res.headers.getSetCookie()[0].split(';')[0];
+  const list = await api('/api/admin/submissions', { headers: { cookie } });
+  const saved = list.json.submissions.find((item) => item.name === '한교외');
+  assert.equal(saved.applicantType, '교외학생');
+  assert.equal(saved.schoolName, '김포제일고등학교');
+  assert.equal(saved.grade, '고3');
+  assert.equal(saved.classNumber, null);
+  assert.equal(saved.department, '');
+  assert.deepEqual(saved.certsHeld, ['컴퓨터활용능력 2급']);
+
+  const stats = await api('/api/admin/stats', { headers: { cookie } });
+  assert.equal(stats.json.byApplicantType.some((item) => item.label === '교외학생' && item.count >= 1), true);
+  assert.equal(stats.json.byGrade.some((item) => item.label === '고3' && item.count >= 1), true);
+
+  const csv = await api('/api/admin/export.csv', { headers: { cookie } });
+  assert.match(csv.text, /구분/);
+  assert.match(csv.text, /김포제일고등학교/);
+});
+
+test('keeps older campus applications readable without applicantType', async () => {
+  const { res } = await api('/api/applications', {
+    method: 'POST',
+    headers: { 'x-forwarded-for': '10.0.0.33' },
+    json: application({ name: '오예전' }),
+  });
+  assert.equal(res.status, 201);
+  const login = await api('/api/admin/login', { method: 'POST', json: { password: 'test-pass-123' } });
+  const cookie = login.res.headers.getSetCookie()[0].split(';')[0];
+  const list = await api('/api/admin/submissions', { headers: { cookie } });
+  const saved = list.json.submissions.find((item) => item.name === '오예전');
+  assert.equal(saved.applicantType, '재학생');
+  assert.equal(saved.schoolName, '');
+  assert.equal(saved.department, '전기과');
 });
 
 test('stores a freshman application by department only', async () => {
@@ -130,6 +200,7 @@ test('stores a freshman application by department only', async () => {
   const saved = list.json.submissions.find((item) => item.name === '박새로');
   assert.equal(saved.department, '화공과');
   assert.equal(saved.classNumber, null);
+  assert.equal(saved.applicantType, '입학예정자');
   assert.equal(saved.selectedHours, 4);
 });
 
@@ -155,6 +226,23 @@ test('overrides a mismatched department from the class number', async () => {
   const saved = list.json.submissions.find((item) => item.name === '이전자');
   assert.equal(saved.department, '기계과');
   assert.deepEqual(saved.certsHeld, ['전산응용기계제도기능사']);
+});
+
+test('rejects a campus department certificate for an external student', async () => {
+  const { res, json } = await api('/api/applications', {
+    method: 'POST',
+    headers: { 'x-forwarded-for': '10.0.0.34' },
+    json: application({
+      name: '윤외부',
+      applicantType: '교외학생',
+      grade: '고1',
+      schoolName: '김포고',
+      careerPath: '취업',
+      certsHeld: ['전기기능사'],
+    }),
+  });
+  assert.equal(res.status, 400);
+  assert.match(json.errors.certsHeld, /자격증/);
 });
 
 test('rejects a certificate from another department', async () => {

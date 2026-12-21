@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { departmentForClass, pruneSlots } from '@shared/domain.js';
+import { departmentForClass, inferApplicantType, pruneSlots } from '@shared/domain.js';
 import { firstInvalidStep, validateApplication, validateStep } from '@shared/validate.js';
 import { submitApplication } from '../api';
-import { initialForm, type Department, type FormState } from '../types';
+import { initialForm, type ApplicantType, type Department, type FormState } from '../types';
 import { RecruitmentNotice } from './RecruitmentNotice';
 import { Success } from './Success';
 import { cx } from './ui';
@@ -18,7 +18,7 @@ import { StepSchedule } from './steps/StepSchedule';
 const STORAGE_KEY = 'ebs-apply-draft-v1';
 
 const STEPS = [
-  { label: '기본', title: '기본 정보', lead: '학년과 반을 선택하면 학과가 정해집니다.' },
+  { label: '기본', title: '기본 정보', lead: '구분을 고르면 학년, 반, 학교 정보를 이어서 받습니다.' },
   { label: '시간', title: '학습 시간', lead: '참여 가능한 시간과 희망 시간을 표시해 주세요.' },
   { label: '등교', title: '등교', lead: '집에서 학교까지의 수단과 소요 시간을 알려 주세요.' },
   { label: '학원', title: '학원', lead: '방과 후 일정이 있으면 적어 주세요.' },
@@ -46,9 +46,14 @@ function sanitize(input: unknown): FormState {
           name: typeof item.name === 'string' ? item.name : '',
         }))
     : [];
+  const grade = typeof draft.grade === 'string' ? draft.grade : '';
+  const applicantType = inferApplicantType({ applicantType: draft.applicantType, grade }) as ApplicantType | '';
   return {
     ...initialForm,
     ...draft,
+    applicantType,
+    grade: (applicantType === '입학예정자' ? '27 신입생' : grade) as FormState['grade'],
+    schoolName: typeof draft.schoolName === 'string' ? draft.schoolName : '',
     classNumber: typeof draft.classNumber === 'number' ? draft.classNumber : null,
     dailyHours: typeof draft.dailyHours === 'number' ? draft.dailyHours : null,
     weeklyHoursIntent: typeof draft.weeklyHoursIntent === 'number' ? draft.weeklyHoursIntent : null,
@@ -80,14 +85,28 @@ function loadDraft() {
 
 function applyPatch(prev: FormState, partial: Partial<FormState>): FormState {
   const next: FormState = { ...prev, ...partial };
-  if (partial.grade && partial.grade !== prev.grade) {
+  if (partial.applicantType && partial.applicantType !== prev.applicantType) {
+    next.grade = partial.applicantType === '입학예정자' ? '27 신입생' : '';
+    next.classNumber = null;
+    next.department = '';
+    next.schoolName = '';
+    next.certsHeld = [];
+    next.certsPlanned = [];
+  }
+  if (partial.grade && partial.grade !== prev.grade && next.applicantType === '재학생') {
     next.classNumber = null;
     next.department = '';
   }
-  if (next.grade === '27 신입생') {
+  if (next.applicantType === '입학예정자') {
+    next.grade = '27 신입생';
     next.classNumber = null;
-  } else if (next.grade) {
+    next.schoolName = '';
+  } else if (next.applicantType === '재학생') {
+    next.schoolName = '';
     next.department = next.classNumber ? (departmentForClass(next.classNumber) as Department) : '';
+  } else if (next.applicantType === '교외학생') {
+    next.classNumber = null;
+    next.department = '';
   }
   next.slots = pruneSlots(next.slots, {
     availableDays: next.availableDays,

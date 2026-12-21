@@ -1,24 +1,27 @@
 import {
   ACADEMY_SUBJECTS,
+  APPLICANT_TYPES,
   COACH_WISHES,
   COMMUTE_OPTIONS,
   CURRENT_STUDY,
   DAY_KEYS,
   DEPARTMENTS,
   DIFFICULTIES,
-  GRADES,
+  ENROLLED_GRADES,
+  EXTERNAL_GRADES,
   PHONE_HABITS,
   WEAK_SUBJECTS,
   WEEKLY_HOUR_OPTIONS,
   allowedCerts,
   departmentForClass,
+  inferApplicantType,
   isSlotOpen,
   leaveTimeOptions,
   selectedHours,
 } from './domain.js';
 
 export const STEP_FIELDS = [
-  ['name', 'grade', 'classNumber', 'department'],
+  ['name', 'applicantType', 'grade', 'classNumber', 'department', 'schoolName'],
   ['availableDays', 'leaveTime', 'dailyHours', 'weeklyHoursIntent', 'slots'],
   ['commute', 'commuteMinutes'],
   ['attendsAcademy', 'academies'],
@@ -84,6 +87,13 @@ function validName(name) {
 }
 
 /**
+ * @param {string} name
+ */
+function validSchoolName(name) {
+  return name.length >= 2 && name.length <= 40 && /[0-9A-Za-z가-힣]/.test(name);
+}
+
+/**
  * @param {unknown} body
  * @returns {{ errors: Record<string, string>, value: Record<string, unknown> }}
  */
@@ -96,22 +106,34 @@ export function collectErrors(body) {
   if (!name) errors.name = '이름을 입력해 주세요.';
   else if (!validName(name)) errors.name = '이름은 2글자 이상으로, 한글이나 영문으로 적어 주세요.';
 
-  const grade = typeof source.grade === 'string' ? source.grade : '';
+  let grade = typeof source.grade === 'string' ? source.grade : '';
   const rawClass = asInt(source.classNumber);
   const rawDepartment = typeof source.department === 'string' ? source.department : '';
+  const applicantType = inferApplicantType({ applicantType: source.applicantType, grade });
   let classNumber = null;
   let department = '';
+  let schoolName = '';
 
-  if (!GRADES.includes(grade)) {
-    errors.grade = '학년을 선택해 주세요.';
-  } else if (grade === '27 신입생') {
+  if (!APPLICANT_TYPES.includes(applicantType)) {
+    errors.applicantType = '구분을 선택해 주세요.';
+  } else if (applicantType === '입학예정자') {
+    grade = '27 신입생';
     if (!DEPARTMENTS.includes(rawDepartment)) errors.department = '희망 학과를 선택해 주세요.';
     else department = rawDepartment;
-  } else if (rawClass == null || rawClass < 1 || rawClass > 8) {
-    errors.classNumber = '반을 선택해 주세요.';
+  } else if (applicantType === '재학생') {
+    if (!ENROLLED_GRADES.includes(grade)) {
+      errors.grade = '학년을 선택해 주세요.';
+    } else if (rawClass == null || rawClass < 1 || rawClass > 8) {
+      errors.classNumber = '반을 선택해 주세요.';
+    } else {
+      classNumber = rawClass;
+      department = departmentForClass(rawClass);
+    }
   } else {
-    classNumber = rawClass;
-    department = departmentForClass(rawClass);
+    schoolName = cleanText(source.schoolName, 40).replace(/\s+/g, ' ');
+    if (!schoolName) errors.schoolName = '소속 학교 이름을 입력해 주세요.';
+    else if (!validSchoolName(schoolName)) errors.schoolName = '학교 이름은 2글자 이상으로 적어 주세요.';
+    if (!EXTERNAL_GRADES.includes(grade)) errors.grade = '학년을 선택해 주세요.';
   }
 
   const availableRaw = asStringList(source.availableDays);
@@ -201,8 +223,7 @@ export function collectErrors(body) {
   const careerPath = source.careerPath === '진학' || source.careerPath === '취업' ? source.careerPath : '';
   if (!careerPath) errors.careerPath = '진학 또는 취업을 선택해 주세요.';
 
-  const certSource = department || rawDepartment;
-  const certAllowed = allowedCerts(DEPARTMENTS.includes(certSource) ? certSource : '');
+  const certAllowed = allowedCerts(department);
   const certsHeldRaw = asStringList(source.certsHeld);
   const certsPlannedRaw = asStringList(source.certsPlanned);
   const certsOtherHeld = cleanText(source.certsOtherHeld, 80);
@@ -256,9 +277,11 @@ export function collectErrors(body) {
 
   const value = {
     name,
+    applicantType,
     grade,
     classNumber,
     department,
+    schoolName,
     availableDays,
     leaveTime,
     dailyHours,
