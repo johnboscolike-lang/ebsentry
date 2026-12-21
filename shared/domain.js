@@ -18,11 +18,11 @@ export const GRADES = ['27 신입생', '고1', '고2'];
 /** @type {readonly ['고1', '고2']} */
 export const ENROLLED_GRADES = ['고1', '고2'];
 
-/** @type {readonly ['중3', '고1', '고2', '고3', '기타']} */
-export const EXTERNAL_GRADES = ['중3', '고1', '고2', '고3', '기타'];
+/** @type {readonly ['중1', '중2', '중3', '고1', '고2', '고3', '기타']} */
+export const EXTERNAL_GRADES = ['중1', '중2', '중3', '고1', '고2', '고3', '기타'];
 
 /** Grades that can appear on stored applications, including older campus-only records. */
-export const FILTER_GRADES = ['27 신입생', '중3', '고1', '고2', '고3', '기타'];
+export const FILTER_GRADES = ['27 신입생', '중1', '중2', '중3', '고1', '고2', '고3', '기타'];
 
 /** @type {readonly ['기계과', '전기과', '화공과', '전자과']} */
 export const DEPARTMENTS = ['기계과', '전기과', '화공과', '전자과'];
