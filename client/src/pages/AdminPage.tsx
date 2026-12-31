@@ -5,6 +5,7 @@ import {
   FILTER_GRADES,
   affiliationLabel,
   formatHours,
+  hasContact,
   inferApplicantType,
   scheduleSummary,
 } from '@shared/domain.js';
@@ -25,6 +26,7 @@ export function AdminPage() {
   const [applicantType, setApplicantType] = useState('전체');
   const [grade, setGrade] = useState('전체');
   const [department, setDepartment] = useState('전체');
+  const [contactFilter, setContactFilter] = useState('전체');
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -71,15 +73,22 @@ export function AdminPage() {
       submissions.filter((item) => {
         const needle = query.trim();
         const matchesQuery =
-          !needle || item.name.includes(needle) || (item.schoolName || '').includes(needle);
+          !needle ||
+          item.name.includes(needle) ||
+          (item.schoolName || '').includes(needle) ||
+          (item.studentPhone || '').includes(needle) ||
+          (item.guardianPhone || '').includes(needle);
         const matchesType = applicantType === '전체' || inferApplicantType(item) === applicantType;
         const matchesGrade = grade === '전체' || item.grade === grade;
         const matchesDept =
           department === '전체' ||
           (department === '해당 없음' ? !item.department : item.department === department);
-        return matchesQuery && matchesType && matchesGrade && matchesDept;
+        const matchesContact =
+          contactFilter === '전체' ||
+          (contactFilter === '연락처 없음' ? !hasContact(item) : hasContact(item));
+        return matchesQuery && matchesType && matchesGrade && matchesDept && matchesContact;
       }),
-    [submissions, query, applicantType, grade, department],
+    [submissions, query, applicantType, grade, department, contactFilter],
   );
 
   async function onLogin(event: FormEvent) {
@@ -186,6 +195,10 @@ export function AdminPage() {
                   {stats.byCareer.find((item) => item.label === '취업')?.count ?? 0}
                 </strong>
               </article>
+              <article className="stat">
+                <span>연락처 없음</span>
+                <strong data-testid="stat-missing-contacts">{stats.missingContacts}</strong>
+              </article>
             </div>
             <Charts stats={stats} />
             <section className="card">
@@ -222,6 +235,16 @@ export function AdminPage() {
                   ))}
                   <option>해당 없음</option>
                 </select>
+                <select
+                  className="text-input"
+                  value={contactFilter}
+                  data-testid="admin-contact-filter"
+                  onChange={(event) => setContactFilter(event.target.value)}
+                >
+                  <option>전체</option>
+                  <option>연락처 있음</option>
+                  <option>연락처 없음</option>
+                </select>
               </div>
               {shown.length === 0 ? (
                 <div className="empty-state">
@@ -239,6 +262,11 @@ export function AdminPage() {
                           <strong>{item.name}</strong>
                           <span>{affiliationLabel(item)}</span>
                           <span>{formatHours(item.selectedHours)}</span>
+                          <span className={hasContact(item) ? '' : 'missing-contact'}>
+                            {hasContact(item)
+                              ? `${item.studentPhone} · ${item.guardianPhone}`
+                              : '연락처 없음'}
+                          </span>
                           <span>{when}</span>
                         </button>
                         {open && <SubmissionDetail item={item} />}
@@ -266,6 +294,9 @@ function SubmissionDetail({ item }: { item: Submission }) {
   return (
     <div className="sub-detail">
       <p>{affiliationLabel(item)}</p>
+      <p>
+        학생 연락처 {item.studentPhone || '없음'} · 보호자 연락처 {item.guardianPhone || '없음'}
+      </p>
       <p>
         귀가 {item.leaveTime} · 하루 {item.dailyHours}시간 · 희망 {item.weeklyHoursIntent}시간 · 참여{' '}
         {(item.availableDays || []).join(' ')}

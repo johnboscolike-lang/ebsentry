@@ -10,6 +10,38 @@ async function readBody(res: Response): Promise<Record<string, unknown>> {
   }
 }
 
+export async function submitContacts(payload: {
+  name: string;
+  applicantType: string;
+  grade: string;
+  department: string;
+  schoolName: string;
+  studentPhone: string;
+  guardianPhone: string;
+}) {
+  let res: Response;
+  try {
+    res = await fetch('/api/contacts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    return { ok: false as const, error: '네트워크에 연결하지 못했어요. 잠시 후 다시 눌러 주세요.', errors: {} as Record<string, string> };
+  }
+  const data = await readBody(res);
+  if (!res.ok) {
+    const errors =
+      data.errors && typeof data.errors === 'object' ? (data.errors as Record<string, string>) : {};
+    return {
+      ok: false as const,
+      error: typeof data.error === 'string' ? data.error : '연락처를 저장하지 못했어요.',
+      errors,
+    };
+  }
+  return { ok: true as const, error: '', errors: {} as Record<string, string> };
+}
+
 export async function submitApplication(form: FormState) {
   let res: Response;
   try {

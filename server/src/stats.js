@@ -4,6 +4,7 @@ import {
   DEPARTMENTS,
   FILTER_GRADES,
   allRowStarts,
+  hasContact,
   inferApplicantType,
   isKnownSlot,
   parseSlotId,
@@ -64,6 +65,7 @@ export function summarize(applications) {
 
   return {
     total: applications.length,
+    missingContacts: applications.filter((item) => !hasContact(item)).length,
     avgSelectedHours: average(selected),
     avgIntentHours: average(intent),
     byApplicantType: APPLICANT_TYPES.map((label) => ({

@@ -351,6 +351,82 @@ export function affiliationLabel(record) {
 }
 
 /**
+ * Digits of a Korean mobile number. Accepts punctuation and a leading +82.
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function mobileDigits(value) {
+  let digits = String(value ?? '').replace(/\D/g, '');
+  if (digits.startsWith('82')) digits = `0${digits.slice(2)}`;
+  return digits;
+}
+
+/**
+ * Normalize a Korean mobile number to 010-1234-5678, or 01X-XXX-XXXX for older 10-digit numbers.
+ * Returns an empty string when the value is not a mobile number.
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function normalizeMobile(value) {
+  const digits = mobileDigits(value);
+  if (/^010\d{8}$/.test(digits)) {
+    return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+  }
+  if (/^01[16789]\d{7}$/.test(digits)) {
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+  if (/^01[16789]\d{8}$/.test(digits)) {
+    return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+  }
+  return '';
+}
+
+/**
+ * True when both the student and guardian mobile numbers are on file.
+ * @param {{ studentPhone?: unknown, guardianPhone?: unknown } | null | undefined} record
+ * @returns {boolean}
+ */
+export function hasContact(record) {
+  return Boolean(normalizeMobile(record?.studentPhone) && normalizeMobile(record?.guardianPhone));
+}
+
+/**
+ * Collapse spaces so "김 하늘" and "김하늘" identify the same applicant.
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function compactIdentity(value) {
+  return String(value ?? '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+}
+
+/**
+ * Whether a stored application matches the identity an applicant typed on /contact.
+ * @param {Record<string, any>} record
+ * @param {{ name: string, applicantType: string, grade: string, department: string, schoolName: string }} identity
+ * @returns {boolean}
+ */
+export function applicationMatchesIdentity(record, identity) {
+  const hydrated = hydrateApplication(record);
+  if (compactIdentity(hydrated.name) !== compactIdentity(identity.name)) return false;
+  if (inferApplicantType(hydrated) !== identity.applicantType) return false;
+  if (identity.applicantType === '입학예정자') {
+    return hydrated.department === identity.department;
+  }
+  if (identity.applicantType === '재학생') {
+    return hydrated.grade === identity.grade && hydrated.department === identity.department;
+  }
+  if (identity.applicantType === '교외학생') {
+    return (
+      hydrated.grade === identity.grade &&
+      compactIdentity(hydrated.schoolName) === compactIdentity(identity.schoolName)
+    );
+  }
+  return false;
+}
+
+/**
  * Fill fields that older payloads never stored so admin, CSV, and stats stay consistent.
  * @param {Record<string, any>} record
  */
@@ -360,6 +436,8 @@ export function hydrateApplication(record) {
     ...record,
     applicantType,
     schoolName: typeof record.schoolName === 'string' ? record.schoolName : '',
+    studentPhone: typeof record.studentPhone === 'string' ? record.studentPhone : '',
+    guardianPhone: typeof record.guardianPhone === 'string' ? record.guardianPhone : '',
   };
 }
 

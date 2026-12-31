@@ -148,6 +148,8 @@ export function TextField({
   autoComplete,
   optional = false,
   inputMode,
+  type = 'text',
+  onBlur,
 }: {
   label: string;
   hint?: string;
@@ -160,7 +162,9 @@ export function TextField({
   testId?: string;
   autoComplete?: string;
   optional?: boolean;
-  inputMode?: 'text' | 'numeric';
+  inputMode?: 'text' | 'numeric' | 'tel';
+  type?: 'text' | 'tel';
+  onBlur?: () => void;
 }) {
   const id = testId || label;
   return (
@@ -188,8 +192,10 @@ export function TextField({
           placeholder={placeholder}
           autoComplete={autoComplete}
           inputMode={inputMode}
+          type={type}
           data-testid={testId}
           onChange={(event) => onChange(event.target.value)}
+          onBlur={onBlur}
         />
       )}
       <FieldError>{error}</FieldError>

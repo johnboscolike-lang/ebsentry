@@ -17,6 +17,8 @@ export interface FormState {
   classNumber: number | null;
   department: Department | '';
   schoolName: string;
+  studentPhone: string;
+  guardianPhone: string;
   availableDays: string[];
   leaveTime: string;
   dailyHours: number | null;
@@ -53,6 +55,8 @@ export interface Submission {
   classNumber: number | null;
   department: string;
   schoolName: string;
+  studentPhone: string;
+  guardianPhone: string;
   availableDays: string[];
   leaveTime: string;
   dailyHours: number;
@@ -88,6 +92,7 @@ export interface CountItem {
 
 export interface Stats {
   total: number;
+  missingContacts: number;
   avgSelectedHours: number;
   avgIntentHours: number;
   byApplicantType: CountItem[];
@@ -111,6 +116,8 @@ export const initialForm: FormState = {
   classNumber: null,
   department: '',
   schoolName: '',
+  studentPhone: '',
+  guardianPhone: '',
   availableDays: [],
   leaveTime: '',
   dailyHours: null,

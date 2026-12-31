@@ -17,11 +17,12 @@ import {
   inferApplicantType,
   isSlotOpen,
   leaveTimeOptions,
+  normalizeMobile,
   selectedHours,
 } from './domain.js';
 
 export const STEP_FIELDS = [
-  ['name', 'applicantType', 'grade', 'classNumber', 'department', 'schoolName'],
+  ['name', 'applicantType', 'grade', 'classNumber', 'department', 'schoolName', 'studentPhone', 'guardianPhone'],
   ['availableDays', 'leaveTime', 'dailyHours', 'weeklyHoursIntent', 'slots'],
   ['commute', 'commuteMinutes'],
   ['attendsAcademy', 'academies'],
@@ -135,6 +136,14 @@ export function collectErrors(body) {
     else if (!validSchoolName(schoolName)) errors.schoolName = '학교 이름은 2글자 이상으로 적어 주세요.';
     if (!EXTERNAL_GRADES.includes(grade)) errors.grade = '학년을 선택해 주세요.';
   }
+
+  const studentPhone = normalizeMobile(source.studentPhone);
+  if (!cleanText(source.studentPhone, 20)) errors.studentPhone = '학생 연락처를 입력해 주세요.';
+  else if (!studentPhone) errors.studentPhone = '학생 휴대폰 번호를 010-1234-5678 형식으로 적어 주세요.';
+
+  const guardianPhone = normalizeMobile(source.guardianPhone);
+  if (!cleanText(source.guardianPhone, 20)) errors.guardianPhone = '보호자 연락처를 입력해 주세요.';
+  else if (!guardianPhone) errors.guardianPhone = '보호자 휴대폰 번호를 010-1234-5678 형식으로 적어 주세요.';
 
   const availableRaw = asStringList(source.availableDays);
   let availableDays = [];
@@ -282,6 +291,8 @@ export function collectErrors(body) {
     classNumber,
     department,
     schoolName,
+    studentPhone,
+    guardianPhone,
     availableDays,
     leaveTime,
     dailyHours,
@@ -349,4 +360,57 @@ export function validateApplication(body) {
   const { errors, value } = collectErrors(body);
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, value };
+}
+
+/**
+ * Identity plus phones for an applicant who already submitted.
+ * Does not look up records; the server matches after this check.
+ * @param {unknown} body
+ * @returns {{ ok: true, value: { name: string, applicantType: string, grade: string, department: string, schoolName: string, studentPhone: string, guardianPhone: string } } | { ok: false, errors: Record<string, string> }}
+ */
+export function validateContactUpdate(body) {
+  const source = body && typeof body === 'object' && !Array.isArray(body) ? /** @type {Record<string, unknown>} */ (body) : {};
+  /** @type {Record<string, string>} */
+  const errors = {};
+
+  const name = cleanText(source.name, 30).replace(/\s+/g, ' ');
+  if (!name) errors.name = '이름을 입력해 주세요.';
+  else if (!validName(name)) errors.name = '이름은 2글자 이상으로, 한글이나 영문으로 적어 주세요.';
+
+  const applicantType = typeof source.applicantType === 'string' ? source.applicantType : '';
+  if (!APPLICANT_TYPES.includes(applicantType)) errors.applicantType = '구분을 선택해 주세요.';
+
+  let grade = typeof source.grade === 'string' ? source.grade : '';
+  const rawDepartment = typeof source.department === 'string' ? source.department : '';
+  let department = '';
+  let schoolName = '';
+
+  if (applicantType === '입학예정자') {
+    grade = '27 신입생';
+    if (!DEPARTMENTS.includes(rawDepartment)) errors.department = '희망 학과를 선택해 주세요.';
+    else department = rawDepartment;
+  } else if (applicantType === '재학생') {
+    if (!ENROLLED_GRADES.includes(grade)) errors.grade = '학년을 선택해 주세요.';
+    if (!DEPARTMENTS.includes(rawDepartment)) errors.department = '학과를 선택해 주세요.';
+    else department = rawDepartment;
+  } else if (applicantType === '교외학생') {
+    schoolName = cleanText(source.schoolName, 40).replace(/\s+/g, ' ');
+    if (!schoolName) errors.schoolName = '소속 학교 이름을 입력해 주세요.';
+    else if (!validSchoolName(schoolName)) errors.schoolName = '학교 이름은 2글자 이상으로 적어 주세요.';
+    if (!EXTERNAL_GRADES.includes(grade)) errors.grade = '학년을 선택해 주세요.';
+  }
+
+  const studentPhone = normalizeMobile(source.studentPhone);
+  if (!cleanText(source.studentPhone, 20)) errors.studentPhone = '학생 연락처를 입력해 주세요.';
+  else if (!studentPhone) errors.studentPhone = '학생 휴대폰 번호를 010-1234-5678 형식으로 적어 주세요.';
+
+  const guardianPhone = normalizeMobile(source.guardianPhone);
+  if (!cleanText(source.guardianPhone, 20)) errors.guardianPhone = '보호자 연락처를 입력해 주세요.';
+  else if (!guardianPhone) errors.guardianPhone = '보호자 휴대폰 번호를 010-1234-5678 형식으로 적어 주세요.';
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    value: { name, applicantType, grade, department, schoolName, studentPhone, guardianPhone },
+  };
 }

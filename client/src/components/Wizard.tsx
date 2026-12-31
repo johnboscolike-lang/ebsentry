@@ -18,7 +18,7 @@ import { StepSchedule } from './steps/StepSchedule';
 const STORAGE_KEY = 'ebs-apply-draft-v1';
 
 const STEPS = [
-  { label: '기본', title: '기본 정보', lead: '구분을 고르면 학년, 반, 학교 정보를 이어서 받습니다.' },
+  { label: '기본', title: '기본 정보', lead: '구분을 고르면 학년, 반, 학교 정보를 이어서 받고, 학생·보호자 연락처를 적습니다.' },
   { label: '시간', title: '학습 시간', lead: '참여 가능한 시간과 희망 시간을 표시해 주세요.' },
   { label: '등교', title: '등교', lead: '집에서 학교까지의 수단과 소요 시간을 알려 주세요.' },
   { label: '학원', title: '학원', lead: '방과 후 일정이 있으면 적어 주세요.' },
@@ -54,6 +54,8 @@ function sanitize(input: unknown): FormState {
     applicantType,
     grade: (applicantType === '입학예정자' ? '27 신입생' : grade) as FormState['grade'],
     schoolName: typeof draft.schoolName === 'string' ? draft.schoolName : '',
+    studentPhone: typeof draft.studentPhone === 'string' ? draft.studentPhone : '',
+    guardianPhone: typeof draft.guardianPhone === 'string' ? draft.guardianPhone : '',
     classNumber: typeof draft.classNumber === 'number' ? draft.classNumber : null,
     dailyHours: typeof draft.dailyHours === 'number' ? draft.dailyHours : null,
     weeklyHoursIntent: typeof draft.weeklyHoursIntent === 'number' ? draft.weeklyHoursIntent : null,
