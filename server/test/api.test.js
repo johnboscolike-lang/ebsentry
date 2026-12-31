@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
 
 process.env.ADMIN_PASSWORD = 'test-pass-123';
 process.env.APPLY_RATE_LIMIT = '3';
@@ -11,7 +12,7 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ebs-apply-'));
 
 const { createApp } = await import('../src/app.js');
 const { openDatabase } = await import('../src/db.js');
-const { departmentForClass, selectedHours } = await import('../../shared/domain.js');
+const { departmentForClass, normalizeMobile, selectedHours } = await import('../../shared/domain.js');
 
 const db = openDatabase(path.join(process.env.DATA_DIR, 'applications.db'));
 const staticDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
@@ -80,6 +81,8 @@ function application(overrides = {}) {
     coachWishes: ['공부 계획을 같이 짜 주세요'],
     coachWishNote: '',
     phoneHabit: '쉬는 시간에만 봐요',
+    studentPhone: '010-1234-5678',
+    guardianPhone: '010-9876-5432',
     ...overrides,
   };
 }
@@ -108,6 +111,58 @@ test('rejects an incomplete application', async () => {
   assert.equal(res.status, 400);
   assert.match(json.errors.name, /이름/);
   assert.equal(json.errors.applicantType != null, true);
+});
+
+test('normalizes Korean mobile numbers and rejects landlines', () => {
+  assert.equal(normalizeMobile('01012345678'), '010-1234-5678');
+  assert.equal(normalizeMobile('010 1234 5678'), '010-1234-5678');
+  assert.equal(normalizeMobile('+82 10-1234-5678'), '010-1234-5678');
+  assert.equal(normalizeMobile('02-123-4567'), '');
+});
+
+test('rejects an application without mobile contacts', async () => {
+  const missing = await api('/api/applications', {
+    method: 'POST',
+    headers: { 'x-forwarded-for': '10.0.0.41' },
+    json: application({ name: '무연락', studentPhone: '', guardianPhone: '' }),
+  });
+  assert.equal(missing.res.status, 400);
+  assert.match(missing.json.errors.studentPhone, /학생 연락처/);
+  assert.match(missing.json.errors.guardianPhone, /보호자 연락처/);
+
+  const landline = await api('/api/applications', {
+    method: 'POST',
+    headers: { 'x-forwarded-for': '10.0.0.42' },
+    json: application({ name: '유선전화', studentPhone: '02-123-4567' }),
+  });
+  assert.equal(landline.res.status, 400);
+  assert.match(landline.json.errors.studentPhone, /휴대폰/);
+});
+
+test('stores normalized student and guardian contacts', async () => {
+  const { res } = await api('/api/applications', {
+    method: 'POST',
+    headers: { 'x-forwarded-for': '10.0.0.43' },
+    json: application({
+      name: '연락학생',
+      studentPhone: '01012345678',
+      guardianPhone: '+82 10 9876 5432',
+    }),
+  });
+  assert.equal(res.status, 201);
+
+  const login = await api('/api/admin/login', { method: 'POST', json: { password: 'test-pass-123' } });
+  const cookie = login.res.headers.getSetCookie()[0].split(';')[0];
+  const list = await api('/api/admin/submissions', { headers: { cookie } });
+  const saved = list.json.submissions.find((item) => item.name === '연락학생');
+  assert.equal(saved.studentPhone, '010-1234-5678');
+  assert.equal(saved.guardianPhone, '010-9876-5432');
+
+  const csv = await api('/api/admin/export.csv', { headers: { cookie } });
+  assert.match(csv.text, /학생연락처/);
+  assert.match(csv.text, /보호자연락처/);
+  assert.match(csv.text, /010-1234-5678/);
+  assert.match(csv.text, /010-9876-5432/);
 });
 
 test('stores an external student without a campus class or department', async () => {
@@ -318,6 +373,180 @@ test('rate limit blocks a burst from one address', async () => {
   assert.equal(second.res.status, 201);
   assert.equal(third.res.status, 201);
   assert.equal(fourth.res.status, 429);
+});
+
+test('migrates an old database and lets a matching applicant add contacts', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ebs-old-'));
+  const file = path.join(dir, 'applications.db');
+  const legacy = new DatabaseSync(file);
+  legacy.exec(`
+    CREATE TABLE applications (
+      id TEXT PRIMARY KEY,
+      created_at TEXT NOT NULL,
+      name TEXT NOT NULL,
+      grade TEXT NOT NULL,
+      department TEXT NOT NULL,
+      weekly_hours REAL NOT NULL,
+      payload TEXT NOT NULL
+    );
+  `);
+  const oldPayload = {
+    name: '오이전문',
+    grade: '고1',
+    classNumber: 3,
+    department: '전기과',
+    weeklyHoursIntent: 4,
+    selectedHours: 4,
+    slots: ['월|16:20'],
+    motivation: '예전 신청입니다.',
+  };
+  legacy
+    .prepare(
+      `INSERT INTO applications (id, created_at, name, grade, department, weekly_hours, payload)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run('EBS-0001', '2026-03-01T00:00:00.000Z', '오이전문', '고1', '전기과', 4, JSON.stringify(oldPayload));
+  legacy
+    .prepare(
+      `INSERT INTO applications (id, created_at, name, grade, department, weekly_hours, payload)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      'EBS-0002',
+      '2026-03-01T00:01:00.000Z',
+      '같은이름',
+      '고1',
+      '전기과',
+      4,
+      JSON.stringify({ ...oldPayload, name: '같은이름' }),
+    );
+  legacy
+    .prepare(
+      `INSERT INTO applications (id, created_at, name, grade, department, weekly_hours, payload)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      'EBS-0003',
+      '2026-03-01T00:02:00.000Z',
+      '같은이름',
+      '고1',
+      '전기과',
+      4,
+      JSON.stringify({ ...oldPayload, name: '같은이름', classNumber: 4 }),
+    );
+  const before = legacy.prepare('SELECT id, name, payload FROM applications ORDER BY id').all();
+  legacy.close();
+
+  const migrated = openDatabase(file);
+  const again = openDatabase(file);
+  again.close();
+  const after = migrated.prepare('SELECT id, name, payload, student_phone, guardian_phone FROM applications ORDER BY id').all();
+  assert.equal(after.length, 3);
+  assert.equal(after[0].name, before[0].name);
+  assert.equal(after[0].payload, before[0].payload);
+  assert.equal(after[0].student_phone, '');
+  assert.equal(after[0].guardian_phone, '');
+
+  const oldApp = createApp({ db: migrated, staticDir });
+  const oldServer = oldApp.listen(0, '127.0.0.1');
+  await new Promise((resolve) => oldServer.once('listening', resolve));
+  const oldAddress = /** @type {import('node:net').AddressInfo} */ (oldServer.address());
+  const oldBase = `http://127.0.0.1:${oldAddress.port}`;
+
+  async function oldApi(pathname, options = {}) {
+    const headers = new Headers(options.headers);
+    let body = options.body;
+    if (options.json !== undefined) {
+      headers.set('Content-Type', 'application/json');
+      body = JSON.stringify(options.json);
+    }
+    const res = await fetch(oldBase + pathname, { ...options, headers, body });
+    const text = await res.text();
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = null;
+    }
+    return { res, json, text };
+  }
+
+  try {
+    const listed = migrated.prepare('SELECT payload FROM applications WHERE id = ?').get('EBS-0001');
+    assert.equal(JSON.parse(String(listed.payload)).motivation, '예전 신청입니다.');
+
+    const miss = await oldApi('/api/contacts', {
+      method: 'POST',
+      headers: { 'x-forwarded-for': '10.0.0.51' },
+      json: {
+        name: '없는학생',
+        applicantType: '재학생',
+        grade: '고1',
+        department: '전기과',
+        studentPhone: '01011112222',
+        guardianPhone: '01033334444',
+      },
+    });
+    assert.equal(miss.res.status, 404);
+    assert.match(miss.json.error, /찾지 못했어요/);
+    assert.equal(miss.json.name, undefined);
+    assert.equal(miss.json.submissions, undefined);
+
+    const multi = await oldApi('/api/contacts', {
+      method: 'POST',
+      headers: { 'x-forwarded-for': '10.0.0.52' },
+      json: {
+        name: '같은이름',
+        applicantType: '재학생',
+        grade: '고1',
+        department: '전기과',
+        studentPhone: '01011112222',
+        guardianPhone: '01033334444',
+      },
+    });
+    assert.equal(multi.res.status, 404);
+    assert.match(multi.json.error, /여러 건/);
+    assert.equal(multi.json.id, undefined);
+
+    const match = await oldApi('/api/contacts', {
+      method: 'POST',
+      headers: { 'x-forwarded-for': '10.0.0.53' },
+      json: {
+        name: '오이전문',
+        applicantType: '재학생',
+        grade: '고1',
+        department: '전기과',
+        studentPhone: '01055556666',
+        guardianPhone: '01077778888',
+      },
+    });
+    assert.equal(match.res.status, 200);
+    assert.equal(match.json.ok, true);
+    assert.equal(match.json.name, undefined);
+    assert.equal(match.json.studentPhone, undefined);
+
+    const login = await oldApi('/api/admin/login', { method: 'POST', json: { password: 'test-pass-123' } });
+    const cookie = login.res.headers.getSetCookie()[0].split(';')[0];
+    const submissions = await oldApi('/api/admin/submissions', { headers: { cookie } });
+    const updated = submissions.json.submissions.find((item) => item.id === 'EBS-0001');
+    assert.equal(updated.studentPhone, '010-5555-6666');
+    assert.equal(updated.guardianPhone, '010-7777-8888');
+    assert.equal(updated.motivation, '예전 신청입니다.');
+    const untouched = submissions.json.submissions.find((item) => item.id === 'EBS-0002');
+    assert.equal(untouched.studentPhone, '');
+    assert.equal(untouched.name, '같은이름');
+
+    const stats = await oldApi('/api/admin/stats', { headers: { cookie } });
+    assert.equal(stats.json.missingContacts, 2);
+
+    const csv = await oldApi('/api/admin/export.csv', { headers: { cookie } });
+    assert.match(csv.text, /학생연락처/);
+    assert.match(csv.text, /010-5555-6666/);
+    assert.match(csv.text, /예전 신청입니다/);
+  } finally {
+    oldServer.close();
+    migrated.close();
+  }
 });
 
 test('serves the built frontend when dist exists', async () => {

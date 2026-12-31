@@ -582,6 +582,17 @@ select.text-input { appearance: none; }
   gap: 8px;
 }
 .site-footer a { color: var(--gold-2); font-weight: 650; letter-spacing: 0.04em; text-underline-offset: 3px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 12px 18px; }
+.contact-banner {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  background: var(--elev);
+  color: var(--muted);
+  font-size: 14px;
+}
+.contact-banner a { color: var(--gold-2); font-weight: 650; text-underline-offset: 3px; }
+.missing-contact { color: var(--danger); font-weight: 650; }
 
 .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
 .stat { margin: 0; }
@@ -632,6 +643,7 @@ select.text-input { appearance: none; }
   color: var(--muted);
 }
 .login-card { max-width: 440px; }
+.card > .btn.primary { width: 100%; margin-top: 8px; }
 .login-card h2 { font-size: 32px; margin-bottom: 8px; }
 .shake { animation: shake 0.35s linear; }
 @keyframes shake {
@@ -662,11 +674,11 @@ select.text-input { appearance: none; }
   .recruit-quotas { margin-top: 14px; gap: 8px; }
   .recruit-quotas li { padding: 10px 12px 11px; gap: 6px; }
   .recruit-quotas strong { font-size: 32px; }
-  .stat-grid { grid-template-columns: repeat(4, 1fr); }
+  .stat-grid { grid-template-columns: repeat(5, 1fr); }
   .chart-grid { grid-template-columns: 1fr 1fr; }
   .span-2 { grid-column: span 2; }
   .split-charts { grid-template-columns: 1fr 1fr; gap: 32px; }
-  .sub-summary { grid-template-columns: 120px 110px 1fr 80px 190px; align-items: center; }
+  .sub-summary { grid-template-columns: 110px 90px 1fr 70px minmax(140px, 1.2fr) 170px; align-items: center; }
   .site-footer { flex-direction: row; justify-content: space-between; align-items: center; }
 }
 

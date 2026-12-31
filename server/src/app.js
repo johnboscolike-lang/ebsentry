@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { validateApplication } from '../../shared/validate.js';
+import { validateApplication, validateContactUpdate } from '../../shared/validate.js';
 import {
   adminConfigured,
   checkPassword,
@@ -11,7 +11,12 @@ import {
   setAuthCookie,
 } from './auth.js';
 import { applicationsToCsv } from './csv.js';
-import { insertApplication, listApplications } from './db.js';
+import {
+  findApplicationIdsByIdentity,
+  insertApplication,
+  listApplications,
+  updateApplicationContacts,
+} from './db.js';
 import { summarize } from './stats.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -80,6 +85,39 @@ export function createApp({ db, staticDir = defaultStaticDir }) {
     const saved = insertApplication(db, result.value);
     console.log(`application stored ${saved.id}`);
     res.status(201).json(saved);
+  });
+
+  app.post('/api/contacts', (req, res) => {
+    const limit = Number(process.env.CONTACT_RATE_LIMIT || 20);
+    if (!rateLimit(`contact:${req.ip}`, limit, 15 * 60 * 1000)) {
+      res.status(429).json({ error: '요청이 잠시 몰려 있어요. 조금 뒤에 다시 눌러 주세요.' });
+      return;
+    }
+    const result = validateContactUpdate(req.body);
+    if (!result.ok) {
+      res.status(400).json({ error: '입력 내용을 다시 확인해 주세요.', errors: result.errors });
+      return;
+    }
+    const matches = findApplicationIdsByIdentity(db, result.value);
+    if (matches.length !== 1) {
+      res.status(404).json({
+        error:
+          matches.length === 0
+            ? '입력하신 정보와 일치하는 신청을 찾지 못했어요. 이름, 학년, 학과 또는 학교명을 다시 확인해 주세요. 그래도 안 되면 선생님께 연락해 주세요.'
+            : '같은 정보로 신청이 여러 건 있어요. 선생님께 연락해 주세요.',
+      });
+      return;
+    }
+    const updated = updateApplicationContacts(db, matches[0], result.value.studentPhone, result.value.guardianPhone);
+    if (!updated) {
+      res.status(404).json({
+        error:
+          '입력하신 정보와 일치하는 신청을 찾지 못했어요. 이름, 학년, 학과 또는 학교명을 다시 확인해 주세요. 그래도 안 되면 선생님께 연락해 주세요.',
+      });
+      return;
+    }
+    console.log(`contacts updated ${matches[0]}`);
+    res.json({ ok: true });
   });
 
   app.post('/api/admin/login', (req, res) => {

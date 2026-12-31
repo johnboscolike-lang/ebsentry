@@ -17,6 +17,8 @@ export function StepReview({ form, onEdit }: { form: FormState; onEdit: (step: n
       </section>
       <ReviewBlock title="기본" onEdit={() => onEdit(0)}>
         <p>{who}</p>
+        <p>학생 연락처 {form.studentPhone || '—'}</p>
+        <p>보호자 연락처 {form.guardianPhone || '—'}</p>
       </ReviewBlock>
       <ReviewBlock title="공부 시간" onEdit={() => onEdit(1)}>
         <p>

@@ -1,4 +1,4 @@
-import { DEPARTMENTS, EXTERNAL_GRADES, departmentForClass } from '@shared/domain.js';
+import { DEPARTMENTS, EXTERNAL_GRADES, departmentForClass, normalizeMobile } from '@shared/domain.js';
 import type { ApplicantType, Department, ExternalGrade, FormState, Grade } from '../../types';
 import { ChoiceGrid, FieldError, TextField, cx } from '../ui';
 
@@ -148,6 +148,42 @@ export function StepBasic({
           )}
         </section>
       )}
+      <section className="card">
+        <TextField
+          label="학생 연락처"
+          hint="상담 안내를 받을 학생 휴대폰 번호입니다."
+          value={form.studentPhone}
+          onChange={(studentPhone) => patch({ studentPhone })}
+          onBlur={() => {
+            const normalized = normalizeMobile(form.studentPhone);
+            if (normalized) patch({ studentPhone: normalized });
+          }}
+          placeholder="010-1234-5678"
+          maxLength={20}
+          autoComplete="tel"
+          inputMode="tel"
+          type="tel"
+          testId="student-phone"
+          error={errors.studentPhone}
+        />
+        <TextField
+          label="보호자 연락처"
+          hint="보호자 휴대폰 번호입니다. 학생 번호와 같아도 됩니다."
+          value={form.guardianPhone}
+          onChange={(guardianPhone) => patch({ guardianPhone })}
+          onBlur={() => {
+            const normalized = normalizeMobile(form.guardianPhone);
+            if (normalized) patch({ guardianPhone: normalized });
+          }}
+          placeholder="010-1234-5678"
+          maxLength={20}
+          autoComplete="tel"
+          inputMode="tel"
+          type="tel"
+          testId="guardian-phone"
+          error={errors.guardianPhone}
+        />
+      </section>
     </div>
   );
 }
